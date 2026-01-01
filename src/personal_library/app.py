@@ -3,6 +3,8 @@ from personal_library.book_metadata import BookMetadataFetcher
 from personal_library.camera import camera_input
 from personal_library.book_detection import BookDetector
 from personal_library.config import Config
+from personal_library.session_manager import SessionManager
+from personal_library.exporters import ExporterFactory
 import json
 
 def add_book(title: str, author: str):
@@ -35,6 +37,49 @@ def load_sample_books():
 
 def main():
     st.title("Personal Library Manager")
+
+    # Initialize session manager
+    session_mgr = SessionManager()
+
+    # Sidebar for session management
+    with st.sidebar:
+        st.header("Session Management")
+
+        # Save current session
+        if st.session_state.get('processed_books') or st.session_state.get('unprocessed_books'):
+            session_name = st.text_input("Session Name (optional)", placeholder="Auto-generated if empty")
+            if st.button("💾 Save Session"):
+                try:
+                    filepath = session_mgr.save_session(
+                        st.session_state.get('processed_books', []),
+                        st.session_state.get('unprocessed_books', []),
+                        session_name if session_name else None
+                    )
+                    st.success(f"Session saved!")
+                except Exception as e:
+                    st.error(f"Error saving session: {str(e)}")
+
+        # Load session
+        st.markdown("---")
+        sessions = session_mgr.list_sessions()
+        if sessions:
+            st.subheader("Load Session")
+            for session_info in sessions[:5]:  # Show last 5 sessions
+                col1, col2 = st.columns([3, 1])
+                with col1:
+                    st.text(f"{session_info['filename']}")
+                    st.caption(f"📚 {session_info['total_books']} books | ✅ {session_info['success_rate']:.0f}%")
+                with col2:
+                    if st.button("Load", key=f"load_{session_info['filename']}"):
+                        try:
+                            data = session_mgr.load_session(session_info['filename'])
+                            st.session_state.processed_books = data.get('processed_books', [])
+                            st.session_state.unprocessed_books = data.get('unprocessed_books', [])
+                            st.session_state.books_to_process = []
+                            st.success("Session loaded!")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error loading: {str(e)}")
 
     # Add mode selection at the top
     mode = st.radio("Mode", ["Manual Entry", "Camera Capture"], horizontal=True)
@@ -175,42 +220,33 @@ def main():
         for book in st.session_state.processed_books:
             st.write(f"✅ {book['title']} by {book['author']}")
 
-        # Directly download CSV without separate button
-        csv_data = "TITLE,AUTHOR (last, first),DATE,ISBN,PUBLICATION INFO,TAGS,RATING,REVIEW,DATE READ,PAGE COUNT,CALL NUMBER\n"
+        # Multi-format export section
+        st.subheader("Export Options")
 
-        for book in st.session_state.processed_books:
-            # Handle author name formatting
-            author_parts = book['author'].split(', ')
-            if len(author_parts) == 1:
-                author_parts = book['author'].split(' ')
-            author = f"{author_parts[-1]}, {' '.join(author_parts[:-1])}"
+        export_formats = {
+            'LibraryThing CSV': ('librarything', 'library_thing_import.csv', 'text/csv'),
+            'Goodreads CSV': ('goodreads', 'goodreads_import.csv', 'text/csv'),
+            'Notion CSV': ('notion', 'notion_import.csv', 'text/csv'),
+            'JSON': ('json', 'library_export.json', 'application/json'),
+            'Markdown': ('markdown', 'reading_list.md', 'text/markdown')
+        }
 
-            # Create publication info
-            pub_info = f"{book['publisher']} ({book['publish_date']}), {book['number_of_pages']} pages"
-
-            # Create CSV row
-            row = [
-                book['title'],
-                author,
-                book['publish_date'],
-                book['isbn'],
-                pub_info,
-                '',  # TAGS
-                '0',  # RATING
-                '',  # REVIEW
-                '',  # DATE READ
-                book['number_of_pages'],
-                ''  # CALL NUMBER
-            ]
-            # Add escaped row to CSV data
-            csv_data += ','.join(f'"{str(field)}"' for field in row) + '\n'
-
-        st.download_button(
-            label="Export to CSV",
-            data=csv_data,
-            file_name="library_thing_import.csv",
-            mime="text/csv"
-        )
+        # Create export buttons in columns
+        cols = st.columns(len(export_formats))
+        for idx, (display_name, (format_key, filename, mime_type)) in enumerate(export_formats.items()):
+            with cols[idx]:
+                try:
+                    exporter = ExporterFactory.get_exporter(format_key)
+                    export_data = exporter.export(st.session_state.processed_books)
+                    st.download_button(
+                        label=display_name,
+                        data=export_data,
+                        file_name=filename,
+                        mime=mime_type,
+                        key=f"export_{format_key}"
+                    )
+                except Exception as e:
+                    st.error(f"Error with {display_name}: {str(e)}")
 
     if st.session_state.unprocessed_books:
         st.subheader("Unprocessed Books")

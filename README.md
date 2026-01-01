@@ -5,14 +5,16 @@ Built because manual data entry for keeping track of books sucks.
 ## What it does
 - Scans books with your camera using Claude's vision API
 - Fetches proper metadata from Google Books
-- Exports everything in LibraryThing format
+- Exports to multiple formats (LibraryThing, Goodreads, Notion, JSON, Markdown)
+- Saves and loads scanning sessions
 - No more typing ISBNs like it's 1999
 
 ## Features
 - **Camera scanning** - Point and click to detect books from photos
 - **Manual entry** - Traditional input when camera isn't available
 - **Smart metadata** - Automatic lookup via Google Books API
-- **LibraryThing export** - CSV format that just works
+- **Multi-format export** - LibraryThing, Goodreads, Notion, JSON, Markdown
+- **Session persistence** - Save your work and resume later
 - **Easy deployment** - Docker support included
 
 ## Quick Start (Docker - Recommended)
@@ -95,7 +97,7 @@ The app works without a Google Books API key for basic usage. If you need higher
 4. Review detected books
 5. Add to processing queue
 6. Verify metadata matches
-7. Export to CSV
+7. Export in your preferred format
 
 ### Manual Entry Mode
 1. Select "Manual Entry" mode
@@ -103,7 +105,21 @@ The app works without a Google Books API key for basic usage. If you need higher
 3. Click "Add Book"
 4. Select the correct book from search results
 5. Process selections
-6. Export to CSV
+6. Export in your preferred format
+
+### Session Management
+- **Save Session**: Click "💾 Save Session" in the sidebar to save your current work
+- **Load Session**: Browse recent sessions in the sidebar and click "Load"
+- **Auto-naming**: Sessions are automatically timestamped if you don't provide a name
+- Sessions are stored in `data/sessions/` as JSON files
+
+### Export Formats
+Once you've processed books, export to any of these formats:
+- **LibraryThing CSV** - Direct import to LibraryThing
+- **Goodreads CSV** - Import to Goodreads library
+- **Notion CSV** - Import to Notion databases
+- **JSON** - Structured data with full metadata
+- **Markdown** - Beautiful reading list for documentation
 
 ## Deployment Options
 
@@ -151,7 +167,10 @@ personal-library-scanner/
 │   ├── book_detection.py   # Claude vision integration
 │   ├── book_metadata.py    # Google Books API client
 │   ├── camera.py           # Camera input handling
-│   └── config.py           # Configuration management
+│   ├── config.py           # Configuration management
+│   ├── session_manager.py  # Save/load session functionality
+│   └── exporters.py        # Multi-format export system
+├── data/sessions/          # Saved scanning sessions
 ├── Dockerfile              # Container definition
 ├── docker-compose.yml      # Easy deployment config
 ├── requirements.txt        # Python dependencies

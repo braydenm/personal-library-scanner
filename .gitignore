@@ -32,3 +32,6 @@ build/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Application data
+data/sessions/
