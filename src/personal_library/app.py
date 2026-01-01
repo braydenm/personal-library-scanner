@@ -2,6 +2,7 @@ import streamlit as st
 from personal_library.book_metadata import BookMetadataFetcher
 from personal_library.camera import camera_input
 from personal_library.book_detection import BookDetector
+from personal_library.config import Config
 import json
 
 def add_book(title: str, author: str):
@@ -69,8 +70,11 @@ def main():
 
     else:
         # Camera capture mode
-        # Get API key
-        api_key = st.text_input("Anthropic API Key", type="password")
+        # Get API key from environment or user input
+        api_key = Config.ANTHROPIC_API_KEY
+        if not api_key:
+            api_key = st.text_input("Anthropic API Key", type="password",
+                                   help="Set ANTHROPIC_API_KEY in .env file to avoid entering this each time")
 
         if api_key:
             img = camera_input()
